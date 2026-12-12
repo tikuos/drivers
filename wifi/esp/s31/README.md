@@ -23,7 +23,7 @@ python3 drivers/wifi/esp/s31/check_abi.py --idf /path/to/esp-idf \
 ```
 
 `assets.json` pins downloads and SHA-256 digests. `SHA256SUMS` is checked by
-the radio build profiles. `vendor/` is ignored. The fetcher includes the
+the radio builds. `vendor/` is ignored. The fetcher includes the
 Wi-Fi, PHY and coexistence archive licenses and the S31 ROM address maps.
 The ABI checker compares compiler-produced sizes and offsets against the
 SDK headers, including the S31-specific 512-byte Wi-Fi OSI table, station
@@ -48,7 +48,7 @@ hardware entropy source and Wi-Fi DMA master 3's SRAM access. A locked,
 untrusted DMA master is refused. Stop drains the radio workers and restores
 the acquired DMA permission and digital clock fields before releasing the heap.
 
-`S31_RADIO_COEX=1 S31_BLE_ENABLE=1` selects the shared-radio adapter and an
+`S31_RADIO_COEX=1` with `TIKU_DRV_BLE_ESP_ENABLE=1` selects the shared-radio adapter and an
 88 KiB SRAM heap. The OS timer service starts before coexistence registration;
 PHY calibration requires the registered ROM adapter. Initialization failure
 refuses startup. Each radio retains ownership through its controller shutdown,
@@ -65,7 +65,7 @@ further random output until reset. Radio callbacks requiring randomness
 terminate firmware when that source is unavailable. RF-load testing has
 observed this failure; sustained radio reliability remains unqualified.
 
-`radio_memory.c` supplies `memcpy` to the radio profiles. Aligned word copies
+`radio_memory.c` supplies `memcpy` to the radio builds. Aligned word copies
 use 32-bit loads and stores, including 16-byte copies. The vendor MAC library
 uses this function to write its hardware key table, whose entries require
 word accesses. The data fixture verifies installed keys by word readback and
@@ -109,17 +109,30 @@ Use `--radio-test --wifi-data-required --seconds 150` to require the data
 checks in the flash runner's result. Keep credentials and private images
 outside captures, source control and shared build directories.
 
-## Normal firmware and credentials
+## Wi-Fi in the standard build and credentials
 
-`S31_PROFILE=firmware` starts the native driver and Wi-Fi IP service behind
-the UART shell. The radio starts powered off. Station association selects
-DHCP client operation; AP activation selects the DHCP server at 192.168.4.1.
-The shell supports `wifi`, `ip` and `ping`. The graphical display profile is
-a separate build and has no network settings screen.
+The standard build (`main.c`) takes the driver with `TIKU_DRV_WIFI_ESP_ENABLE=1`
+(`build.mk`), and IPv4 over it with the net kit:
+
+```sh
+make MCU=esp32s31 BOARD=esp32s31_function_coreboard1 TIKU_SHELL_ENABLE=1 \
+    TIKU_DRV_WIFI_ESP_ENABLE=1 TIKU_KIT_NET_ENABLE=1 TIKU_KIT_NET_MIN=1 \
+    TIKU_KITS_NET_WIFI_ENABLE=1 TIKU_KITS_NET_DHCP_ENABLE=1 S31_WIFI_COUNTRY=SG
+```
+
+The driver registry starts the driver at boot, and
+`boot/tiku_boot_s31_net.c` starts the Wi-Fi IP service behind the UART shell.
+The radio starts powered off. Station association selects DHCP client
+operation; AP activation selects the DHCP server at 192.168.4.1. The shell
+supports `wifi`, `ip` and `ping`. The graphical display profile is a separate
+build and has no network settings screen. The driver's statics leave a
+smaller SRAM tier, so a Wi-Fi build's floor (`TIKU_TIER_SRAM_MIN`) is 160 KiB
+and a BLE build's 112 KiB. On the Function CoreBoard the TikuBench `wifi`
+suite passes 44 of 44 checks; it joins no access point unless given one.
 
 Station and AP modes share the WPA2 authenticator, SAE Hash-to-Element
 implementation and PMF handling with the ESP radio driver. `wifi connect3`
-and `wifi ap start3` select SAE and required PMF. This profile switches
+and `wifi ap start3` select SAE and required PMF. The driver switches
 between station and AP; it exposes no simultaneous station/AP or routing
 control. AP channels are 1..11. `S31_WIFI_COUNTRY` applies on each radio
 start and defaults to `01`; build with the installed location's code.
@@ -168,7 +181,7 @@ and erases the previous record. The backend stores one mode at a time and
 does not implement automatic unlock, flash rollback protection or secure
 boot. It does not expose a general persistent VFS medium.
 
-Normal-firmware station association, DHCP and ICMP replies, WPA2/WPA3 AP
+Station association, DHCP and ICMP replies, WPA2/WPA3 AP
 client data and encrypted-profile save/reboot/unlock/forget have hardware
 qualification. An independent C5 peer authenticated to both AP modes and
 received 300/300 replies to 512-byte pings while the AP rotated its group
@@ -181,13 +194,14 @@ Station recovery makes three automatic rejoin attempts. After exhausting
 that budget, use `wifi connect` or `wifi connect3` when the AP returns.
 Station shutdown releases the vendor's copy of the WPA3 RSNXE before
 releasing the shared heap. Modem sleep, graphical network settings and
-concurrent audio/display/storage traffic remain outside this profile.
+concurrent audio/display/storage traffic remain outside this driver.
 
 ## BLE controller and host
 
-`S31_BLE_ENABLE=1` adds the native BTDM controller, bounded HCI transport,
-TikuKits BLE host and `bt` commands to the normal firmware profile. The
-default controller build and Wi-Fi share exclusive PHY ownership. Select
+`TIKU_DRV_BLE_ESP_ENABLE=1` (`ble.mk`) adds the native BTDM controller,
+bounded HCI transport, TikuKits BLE host and `bt` commands to a Wi-Fi build;
+it needs `TIKU_DRV_WIFI_ESP_ENABLE=1`. The default controller build and Wi-Fi
+share exclusive PHY ownership. Select
 `S31_RADIO_COEX=1` to enable concurrent ownership as described above. Modem
 sleep is disabled while BLE is on.
 
@@ -200,9 +214,12 @@ The Bluetooth controller archives are not distributed here. Their
 redistribution terms remain unresolved in the port's asset audit.
 
 ```sh
-make MCU=esp32s31 S31_PROFILE=firmware S31_BLE_ENABLE=1 \
+make MCU=esp32s31 BOARD=esp32s31_function_coreboard1 TIKU_SHELL_ENABLE=1 \
+    TIKU_DRV_WIFI_ESP_ENABLE=1 TIKU_DRV_BLE_ESP_ENABLE=1 \
     S31_BT_IDF=/path/to/esp-idf S31_BT_LIB_DIR=/path/to/esp32s31-bt-lib
 ```
+
+On the Function CoreBoard the TikuBench `bt` suite passes 136 of 136 checks.
 
 ```text
 wifi off
@@ -227,7 +244,7 @@ advertising/scanning, 1M/2M/Coded PHYs, GATT client/server operations and
 LE Secure Connections. It uses the S31 health-checked random source and
 software P-256 when the controller lacks that HCI operation. ECDH yields to
 native controller workers after each four scalar bits. The progress callback
-does not dispatch host packets or reenter P-256. The profile
+does not dispatch host packets or reenter P-256. The host
 budgets two connections and two advertising sets. C5 qualifies each
 connection role. C5 and a Linux Bluetooth peer each receive and check
 128 KiB of notifications on two simultaneous encrypted links, using 2M and

@@ -21,7 +21,8 @@ endif
 endif
 endif
 
-ifneq ($(MCU),esp32c5)
+# The C5 (c5/build.mk) and the S31 (s31/build.mk) build their own radios.
+ifeq ($(filter esp32c5 esp32s31,$(MCU)),)
 ifneq ($(filter 1,$(TIKU_DRV_WIFI_ESP_ENABLE) $(TIKU_DRV_BLE_ESP_ENABLE)),)
 ifneq ($(MCU),esp32c61)
 $(error wifi/esp: the Espressif radio libraries are built for MCU=esp32c61)
