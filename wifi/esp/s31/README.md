@@ -126,9 +126,12 @@ The radio starts powered off. Station association selects DHCP client
 operation; AP activation selects the DHCP server at 192.168.4.1. The shell
 supports `wifi`, `ip` and `ping`. The graphical display profile is a separate
 build and has no network settings screen. The driver's statics leave a
-smaller SRAM tier, so a Wi-Fi build's floor (`TIKU_TIER_SRAM_MIN`) is 160 KiB
+smaller SRAM tier, so a Wi-Fi build's floor (`TIKU_TIER_SRAM_MIN`) is 144 KiB
 and a BLE build's 112 KiB. On the Function CoreBoard the TikuBench `wifi`
-suite passes 44 of 44 checks; it joins no access point unless given one.
+suite's first fifteen tests pass, 54 checks; it joins no access point unless
+given one. Test 16, the saved profile, passed in one of three full runs; in the
+other two the unlock sent at the boot prompt found the entropy source failed,
+and the radio did not start until a reboot.
 
 Station and AP modes share the WPA2 authenticator, SAE Hash-to-Element
 implementation and PMF handling with the ESP radio driver. `wifi connect3`
