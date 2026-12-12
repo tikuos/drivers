@@ -164,7 +164,8 @@ that state. The shell echoes input; keep credential-bearing console captures
 private. The SSID and wireless password stay in RAM while in use.
 
 The vault occupies the final two 4 KiB sectors of the 16 MiB flash. Access
-requires a readable partition table whose partitions end before 0xffe000.
+requires a readable partition table whose partitions end before 0xffe000, but
+for the TikuOS layout's `tiku_radio` partition, which declares these sectors.
 The backend refuses damaged or foreign records. A write commits its CRC-
 checked record before erasing the predecessor; a torn replacement leaves
 the previous or new record readable. An interrupted first write can leave
