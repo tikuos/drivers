@@ -1191,6 +1191,12 @@ static int espw_init(void) {
                 get_phy_version_str(), libnet80211_reversion_git,
                 libpp_reversion_git);
     (void)tiku_process_register("wifi-esp", &espw_runner);
+#if ESPW_CREDENTIAL_WORKER
+    /* SAE's password element allocates from the radio heap, which only a
+     * local interrupt mask guards: the key worker stays on the kernel core
+     * (the pin outlasts each run). */
+    tiku_thread_pin_kernel(&espw_pmk_worker);
+#endif
     espw_ready = 1U;
     return TIKU_DRV_OK;
 }

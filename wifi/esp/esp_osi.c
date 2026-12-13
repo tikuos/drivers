@@ -558,6 +558,9 @@ static int32_t osi_task_create(void *fn, const char *name, uint32_t depth,
             break;
         }
     }
+    /* The library's tasks share the radio heap and other state with its
+     * interrupt handlers under a local mask: they stay on the kernel core. */
+    tiku_thread_pin_kernel(&t->thread);
     if (tiku_thread_start(&t->thread, osi_task_entry, t) != 0) {
         ESPW_PRINTF("task %s: no thread slot\n", name);
         t->thread.state = TIKU_THREAD_DONE;
