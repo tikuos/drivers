@@ -283,6 +283,14 @@ static void espw_scan_collect(uint32_t status) {
         ap->ssid_len = (uint8_t)len;
         ap->rssi = recs[i].rssi;
         ap->channel = recs[i].primary;
+        if (recs[i].authmode == WIFI_AUTH_OPEN) {
+            ap->auth = TIKU_WIRELESS_SCAN_AUTH_OPEN;
+        } else if (recs[i].authmode == WIFI_AUTH_WPA3_PSK ||
+                   recs[i].authmode == WIFI_AUTH_WPA2_WPA3_PSK) {
+            ap->auth = TIKU_WIRELESS_SCAN_AUTH_WPA3;
+        } else {
+            ap->auth = TIKU_WIRELESS_SCAN_AUTH_WPA2;
+        }
     }
     espw_free(recs);
     espw_scan_found = total;

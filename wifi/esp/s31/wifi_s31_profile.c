@@ -145,7 +145,9 @@ int tiku_wireless_saved_profile(tiku_wireless_saved_profile_t *out)
     out->last_store_result = rc < 0 ? TIKU_DRV_ERR_IO : store_result;
     if (!rc && unlocked) {
         memcpy(out->ssid, cached.ssid, sizeof out->ssid);
-        out->access_point = cached.mode == 2; out->auth = cached.auth; out->channel = cached.channel;
+        out->access_point = cached.mode == 2;
+        out->auth = cached.psk[0] ? cached.auth : TIKU_WIRELESS_AUTH_OPEN;
+        out->channel = cached.channel;
     }
     wipe(&vault, sizeof vault);
     return 0;
